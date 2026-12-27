@@ -1,0 +1,190 @@
+{% extends 'base1.html' %}
+{% block title %}{% if is_edit %}Edit Entry #{{ entry.lr_no }}{% else %}New Entry{% endif %}{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">{% if is_edit %}Edit Entry — LR #{{ entry.lr_no }}{% else %}Add New Trip Entry{% endif %}</h1>
+    <p class="sgt-page-subtitle">Enter trip and freight details. Balance calculates automatically in real time.</p>
+  </div>
+  <a href="{% url 'entries_list' %}{% if selected_firm_id %}?firm={{ selected_firm_id }}{% endif %}" class="btn btn-sgt-soft">
+    <i class="bi bi-arrow-left me-1"></i> Back to Ledger
+  </a>
+</div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="row g-3">
+    <div class="col-12 col-lg-8">
+      <!-- Trip Details -->
+      <div class="sgt-card mb-3">
+        <div class="sgt-card-header">
+          <h6 class="sgt-card-title"><i class="bi bi-truck text-primary me-2"></i>Trip &amp; LR Information</h6>
+        </div>
+        <div class="sgt-card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">{{ form.firm_name.label }} *</label>
+              {{ form.firm_name }}
+              {% if form.firm_name.errors %}<div class="text-danger small mt-1">{{ form.firm_name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">{{ form.date.label }} *</label>
+              {{ form.date }}
+              {% if form.date.errors %}<div class="text-danger small mt-1">{{ form.date.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">{{ form.lr_no.label }} *</label>
+              {{ form.lr_no }}
+              {% if form.lr_no.errors %}<div class="text-danger small mt-1">{{ form.lr_no.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ form.vehicle_no.label }} *</label>
+              {{ form.vehicle_no }}
+              {% if form.vehicle_no.errors %}<div class="text-danger small mt-1">{{ form.vehicle_no.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ form.location.label }} *</label>
+              {{ form.location }}
+              {% if form.location.errors %}<div class="text-danger small mt-1">{{ form.location.errors.0 }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Party / Consignor</label>
+              {{ form.party_name }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Driver Name</label>
+              {{ form.driver_name }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Driver Phone</label>
+              {{ form.driver_phone }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Financials -->
+      <div class="sgt-card mb-3">
+        <div class="sgt-card-header">
+          <h6 class="sgt-card-title"><i class="bi bi-currency-rupee text-success me-2"></i>Freight &amp; Advances</h6>
+        </div>
+        <div class="sgt-card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">{{ form.amount.label }} *</label>
+              {{ form.amount }}
+              {% if form.amount.errors %}<div class="text-danger small mt-1">{{ form.amount.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">{{ form.company_frade.label }}</label>
+              {{ form.company_frade }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Commission (₹)</label>
+              {{ form.commission }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Cash Advance (₹)</label>
+              {{ form.cash }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Diesel Advance (₹)</label>
+              {{ form.diesel }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">RTGS Advance (₹)</label>
+              {{ form.rtgs }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Trip Status *</label>
+              {{ form.status }}
+            </div>
+            <div class="col-md-12">
+              <label class="form-label fw-semibold small">Remarks / Notes</label>
+              {{ form.notes }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Summary Card -->
+    <div class="col-12 col-lg-4">
+      <div class="sgt-card position-sticky" style="top:84px;">
+        <div class="sgt-card-header">
+          <h6 class="sgt-card-title"><i class="bi bi-calculator text-primary me-2"></i>Live Calculation</h6>
+        </div>
+        <div class="sgt-card-body">
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted">Freight Amount</span>
+            <strong id="sumFreight">₹0.00</strong>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted">Cash</span>
+            <span id="sumCash" class="text-success">- ₹0.00</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted">Diesel</span>
+            <span id="sumDiesel" class="text-success">- ₹0.00</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted">RTGS</span>
+            <span id="sumRtgs" class="text-success">- ₹0.00</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted">Commission</span>
+            <span id="sumComm" class="text-success">- ₹0.00</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-3 mt-1">
+            <span class="fw-bold fs-6">Total Balance</span>
+            <span id="sumBalance" class="fw-bold fs-4 text-primary">₹0.00</span>
+          </div>
+
+          <div class="d-grid gap-2 mt-2">
+            <button type="submit" class="btn btn-sgt-primary py-2">
+              <i class="bi bi-check2-circle me-1"></i>
+              {% if is_edit %}Save Changes{% else %}Save Entry{% endif %}
+            </button>
+            <a href="{% url 'entries_list' %}{% if selected_firm_id %}?firm={{ selected_firm_id }}{% endif %}" class="btn btn-sgt-soft">
+              Cancel
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function recalcBalance() {
+    const val = (id) => parseFloat(document.getElementById(id)?.value || "0") || 0;
+    const freight = val("id_amount");
+    const cash = val("id_cash");
+    const diesel = val("id_diesel");
+    const rtgs = val("id_rtgs");
+    const comm = val("id_commission");
+    const bal = freight - (cash + diesel + rtgs + comm);
+
+    document.getElementById("sumFreight").textContent = "₹" + SGT.formatINR(freight);
+    document.getElementById("sumCash").textContent = "- ₹" + SGT.formatINR(cash);
+    document.getElementById("sumDiesel").textContent = "- ₹" + SGT.formatINR(diesel);
+    document.getElementById("sumRtgs").textContent = "- ₹" + SGT.formatINR(rtgs);
+    document.getElementById("sumComm").textContent = "- ₹" + SGT.formatINR(comm);
+
+    const balEl = document.getElementById("sumBalance");
+    balEl.textContent = "₹" + SGT.formatINR(bal);
+    balEl.classList.toggle("text-danger", bal > 0);
+    balEl.classList.toggle("text-success", bal <= 0);
+  }
+
+  document.querySelectorAll(".calc-field").forEach((el) => {
+    el.addEventListener("input", recalcBalance);
+  });
+  recalcBalance();
+</script>
+{% endblock %}

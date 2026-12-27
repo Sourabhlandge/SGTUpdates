@@ -1,0 +1,228 @@
+{% load humanize %}
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @font-face {
+      font-family: "HindiUnicode";
+      src: url("{{ hindi_font_path }}");
+    }
+    @page {
+      size: A4 landscape;
+      margin: 1.2cm;
+    }
+    body {
+      font-family: "HindiUnicode", Helvetica, Arial, sans-serif;
+      font-size: 9px;
+      color: #1e293b;
+    }
+    .header {
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: bold;
+      color: #0f172a;
+    }
+    .sub {
+      font-size: 9px;
+      color: #64748b;
+    }
+    .kpi-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+    }
+    .kpi-table td {
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .kpi-label {
+      font-size: 7.5px;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+    .kpi-val {
+      font-size: 11px;
+      font-weight: bold;
+      color: #0f172a;
+    }
+    table.ledger {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    table.ledger th {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      font-size: 8px;
+      font-weight: bold;
+      padding: 5px 4px;
+      border: 1px solid #1e3a8a;
+      text-align: left;
+    }
+    table.ledger td {
+      padding: 4px;
+      border: 1px solid #cbd5e1;
+      font-size: 8px;
+      vertical-align: top;
+    }
+    .num { text-align: right; }
+    .total-row td {
+      background-color: #e2e8f0;
+      font-weight: bold;
+      border-top: 2px solid #0f172a;
+    }
+    .receipt-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    .receipt-table th, .receipt-table td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+      font-size: 10px;
+    }
+    .receipt-table th {
+      background-color: #f1f5f9;
+      text-align: left;
+      width: 35%;
+    }
+    .pay-sub {
+      font-size: 7px;
+      color: #475569;
+    }
+    .status-pending { color: #b45309; font-weight: bold; }
+    .status-done { color: #047857; font-weight: bold; }
+    .status-cancel { color: #b91c1c; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+{% if entry %}
+  <!-- Single LR Receipt PDF -->
+  <div class="header">
+    <div class="brand">{{ entry.firm_name.firm_name }}</div>
+    <div class="sub">Lorry Receipt / Payment Statement &bull; Generated: {{ generated_at|date:"d M Y, h:i A" }}</div>
+  </div>
+
+  <table class="receipt-table">
+    <tr><th>LR Number</th><td><strong>#{{ entry.lr_no }}</strong></td></tr>
+    <tr><th>Date</th><td>{{ entry.date|date:"d M Y" }}</td></tr>
+    <tr><th>Vehicle Number</th><td><strong>{{ entry.vehicle_no|upper }}</strong></td></tr>
+    <tr><th>Route / Location</th><td>{{ entry.location }}</td></tr>
+    {% if entry.party_name %}<tr><th>Party Name</th><td>{{ entry.party_name }}</td></tr>{% endif %}
+    {% if entry.driver_name %}<tr><th>Driver</th><td>{{ entry.driver_name }} {% if entry.driver_phone %}({{ entry.driver_phone }}){% endif %}</td></tr>{% endif %}
+    <tr><th>Freight Amount</th><td>Rs. {{ entry.amount|floatformat:2|intcomma }}</td></tr>
+    <tr><th>Cash Paid</th><td>Rs. {{ entry.cash|floatformat:2|intcomma }}</td></tr>
+    <tr><th>Diesel Paid</th><td>Rs. {{ entry.diesel|floatformat:2|intcomma }}</td></tr>
+    <tr><th>RTGS Paid</th><td>Rs. {{ entry.rtgs|floatformat:2|intcomma }}</td></tr>
+    <tr><th>Commission</th><td>Rs. {{ entry.commission|floatformat:2|intcomma }}</td></tr>
+    <tr><th>Company Freight</th><td>Rs. {{ entry.company_frade|floatformat:2|intcomma }}</td></tr>
+    <tr><th>Status</th><td class="status-{{ entry.status }}">{{ entry.status|title }}</td></tr>
+    <tr style="background-color:#eff6ff;">
+      <th><strong>Total Balance Due</strong></th>
+      <td><strong>Rs. {{ entry.total_balance|floatformat:2|intcomma }}</strong></td>
+    </tr>
+  </table>
+
+  {% if cash_detail or diesel_detail or rtgs_detail %}
+  <h3 style="margin-top:16px; color:#1e3a8a; font-size:12px;">Itemized Advance &amp; Payment History</h3>
+  <table class="ledger">
+    <thead>
+      <tr>
+        <th style="width:20%;">Mode</th>
+        <th style="width:20%;">Date</th>
+        <th style="width:25%;" class="num">Amount (Rs.)</th>
+        <th>Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in cash_detail %}
+      <tr><td>Cash</td><td>{{ c.cash_date|date:"d M Y" }}</td><td class="num">{{ c.cash_history|floatformat:2|intcomma }}</td><td>{{ c.note|default:"-" }}</td></tr>
+      {% endfor %}
+      {% for d in diesel_detail %}
+      <tr><td>Diesel</td><td>{{ d.diesel_date|date:"d M Y" }}</td><td class="num">{{ d.diesel_history|floatformat:2|intcomma }}</td><td>{{ d.note|default:"-" }}</td></tr>
+      {% endfor %}
+      {% for r in rtgs_detail %}
+      <tr><td>RTGS</td><td>{{ r.rtgs_date|date:"d M Y" }}</td><td class="num">{{ r.rtgs_history|floatformat:2|intcomma }}</td><td>{{ r.note|default:"-" }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+{% else %}
+  <!-- Multi-Entry Ledger PDF -->
+  <div class="header">
+    <div class="brand">Shri Ganesh Transport — Entries Ledger Report</div>
+    <div class="sub">Filters: {{ summary_text }} &bull; Generated: {{ generated_at|date:"d M Y, h:i A" }}</div>
+  </div>
+
+  <table class="kpi-table">
+    <tr>
+      <td><div class="kpi-label">Entries</div><div class="kpi-val">{{ kpis.total_count }}</div></td>
+      <td><div class="kpi-label">Total Freight</div><div class="kpi-val">Rs. {{ kpis.total_amount|floatformat:2|intcomma }}</div></td>
+      <td><div class="kpi-label">Cash</div><div class="kpi-val">Rs. {{ kpis.total_cash|floatformat:2|intcomma }}</div></td>
+      <td><div class="kpi-label">Diesel</div><div class="kpi-val">Rs. {{ kpis.total_diesel|floatformat:2|intcomma }}</div></td>
+      <td><div class="kpi-label">RTGS</div><div class="kpi-val">Rs. {{ kpis.total_rtgs|floatformat:2|intcomma }}</div></td>
+      <td><div class="kpi-label">Commission</div><div class="kpi-val">Rs. {{ kpis.total_commission|floatformat:2|intcomma }}</div></td>
+      <td><div class="kpi-label">Balance Due</div><div class="kpi-val" style="color:#b91c1c;">Rs. {{ kpis.total_balance|floatformat:2|intcomma }}</div></td>
+    </tr>
+  </table>
+
+  <table class="ledger">
+    <thead>
+      <tr>
+        <th style="width:4%;">#</th>
+        <th style="width:8%;">Date</th>
+        <th style="width:11%;">Firm</th>
+        <th style="width:6%;">LR</th>
+        <th style="width:10%;">Vehicle</th>
+        <th style="width:12%;">Route</th>
+        <th style="width:8%;" class="num">Freight</th>
+        <th style="width:7%;" class="num">Cash</th>
+        <th style="width:7%;" class="num">Diesel</th>
+        <th style="width:7%;" class="num">RTGS</th>
+        <th style="width:6%;" class="num">Comm.</th>
+        <th style="width:8%;" class="num">Balance</th>
+        <th style="width:6%;">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in entries_list %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ e.date|date:"d-m-y" }}</td>
+        <td>{{ e.firm_name.firm_name }}</td>
+        <td><strong>{{ e.lr_no }}</strong></td>
+        <td>{{ e.vehicle_no|upper }}</td>
+        <td>{{ e.location }}</td>
+        <td class="num">{{ e.amount|floatformat:2|intcomma }}</td>
+        <td class="num">{{ e.cash|floatformat:2|intcomma }}</td>
+        <td class="num">{{ e.diesel|floatformat:2|intcomma }}</td>
+        <td class="num">{{ e.rtgs|floatformat:2|intcomma }}</td>
+        <td class="num">{{ e.commission|floatformat:2|intcomma }}</td>
+        <td class="num"><strong>{{ e.total_balance|floatformat:2|intcomma }}</strong></td>
+        <td class="status-{{ e.status }}">{{ e.status|title }}</td>
+      </tr>
+      {% endfor %}
+      <tr class="total-row">
+        <td colspan="6">TOTAL ({{ kpis.total_count }} Entries)</td>
+        <td class="num">{{ kpis.total_amount|floatformat:2|intcomma }}</td>
+        <td class="num">{{ kpis.total_cash|floatformat:2|intcomma }}</td>
+        <td class="num">{{ kpis.total_diesel|floatformat:2|intcomma }}</td>
+        <td class="num">{{ kpis.total_rtgs|floatformat:2|intcomma }}</td>
+        <td class="num">{{ kpis.total_commission|floatformat:2|intcomma }}</td>
+        <td class="num">{{ kpis.total_balance|floatformat:2|intcomma }}</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+{% endif %}
+
+</body>
+</html>

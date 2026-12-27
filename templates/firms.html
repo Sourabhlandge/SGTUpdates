@@ -1,0 +1,87 @@
+{% extends 'base1.html' %}
+{% load humanize %}
+{% block title %}Firms Management{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">Transport Firms</h1>
+    <p class="sgt-page-subtitle">Manage your transport companies and view per-firm financial totals.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for fc in firm_cards %}
+  <div class="col-12 col-md-6">
+    <div class="sgt-card h-100">
+      <div class="sgt-card-body">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="sgt-kpi-icon bg-soft-primary"><i class="bi bi-building"></i></div>
+            <div>
+              <h5 class="fw-bold mb-0">{{ fc.firm.firm_name }}</h5>
+              <small class="text-muted">
+                {% if fc.firm.gst_number %}GST: {{ fc.firm.gst_number }}{% else %}Transport Firm{% endif %}
+                {% if fc.firm.phone %} · {{ fc.firm.phone }}{% endif %}
+              </small>
+            </div>
+          </div>
+          <a href="{% url 'entries_list' %}?firm={{ fc.firm.id }}" class="btn btn-sgt-soft btn-sm">Open Ledger</a>
+        </div>
+        {% if fc.firm.address %}<p class="text-muted small mb-3"><i class="bi bi-geo-alt me-1"></i>{{ fc.firm.address }}</p>{% endif %}
+        <div class="row g-2 text-center">
+          <div class="col-4">
+            <div class="p-2 bg-light rounded-3">
+              <div class="small text-muted">Trips</div>
+              <div class="fw-bold">{{ fc.kpis.total_count }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 bg-light rounded-3">
+              <div class="small text-muted">Freight</div>
+              <div class="fw-bold text-primary">₹{{ fc.kpis.total_amount|floatformat:0|intcomma }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 bg-light rounded-3">
+              <div class="small text-muted">Balance</div>
+              <div class="fw-bold text-danger">₹{{ fc.kpis.total_balance|floatformat:0|intcomma }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="sgt-card" style="max-width:680px;">
+  <div class="sgt-card-header">
+    <h6 class="sgt-card-title"><i class="bi bi-plus-circle text-primary me-2"></i>Add New Firm</h6>
+  </div>
+  <div class="sgt-card-body">
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Firm Name *</label>
+        {{ form.firm_name }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Phone</label>
+        {{ form.phone }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">GST Number</label>
+        {{ form.gst_number }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Address</label>
+        {{ form.address }}
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn btn-sgt-primary">Add Firm</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

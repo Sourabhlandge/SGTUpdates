@@ -1,0 +1,25 @@
+# Secrets & Environment
+.env
+.secret_key
+*.pem
+*.key
+
+# Logs & Temp
+stderr.log
+*.log
+tmp/
+
+# Generated Reports / Media
+media/
+staticfiles/
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.sqlite3-journal
+.venv/
+venv/
+
+# IDE / OS
+.idea/
+.DS_Store

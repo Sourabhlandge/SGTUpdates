@@ -1,0 +1,735 @@
+{% extends 'base1.html' %}
+{% load humanize %}
+{% block title %}Entries Ledger{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">Entries Ledger</h1>
+    <p class="sgt-page-subtitle">{{ meta.summary }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <div class="dropdown">
+      <button class="btn btn-sgt-soft dropdown-toggle d-inline-flex align-items-center gap-1" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-cloud-arrow-down text-primary"></i>
+        <span>Export (Background)</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="border-radius:12px;">
+        <li>
+          <button type="button" class="dropdown-item d-flex align-items-center gap-2"
+                  onclick="exportCurrentFilter('pdf')">
+            <i class="bi bi-file-earmark-pdf-fill text-danger"></i> Generate PDF Report
+          </button>
+        </li>
+        <li>
+          <button type="button" class="dropdown-item d-flex align-items-center gap-2"
+                  onclick="exportCurrentFilter('excel')">
+            <i class="bi bi-file-earmark-excel-fill text-success"></i> Generate Excel (.xls)
+          </button>
+        </li>
+        <li>
+          <button type="button" class="dropdown-item d-flex align-items-center gap-2"
+                  onclick="exportCurrentFilter('csv')">
+            <i class="bi bi-filetype-csv text-info"></i> Generate CSV Export
+          </button>
+        </li>
+      </ul>
+    </div>
+    <a href="{% url 'add_entry' %}{% if selected_firm_id %}?id={{ selected_firm_id }}{% endif %}"
+       class="btn btn-sgt-primary d-inline-flex align-items-center gap-1">
+      <i class="bi bi-plus-lg"></i> Add Entry
+    </a>
+  </div>
+</div>
+
+<!-- Compact KPI Summary Strip -->
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="sgt-card px-3 py-2">
+      <div class="text-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;">Filtered Entries</div>
+      <div class="fw-bold fs-5">{{ kpis.total_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sgt-card px-3 py-2">
+      <div class="text-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;">Total Freight</div>
+      <div class="fw-bold fs-5 text-primary">₹{{ kpis.total_amount|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sgt-card px-3 py-2">
+      <div class="text-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;">Total Received</div>
+      <div class="fw-bold fs-5 text-success">₹{{ kpis.total_received|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sgt-card px-3 py-2">
+      <div class="text-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;">Total Balance Due</div>
+      <div class="fw-bold fs-5 text-danger">₹{{ kpis.total_balance|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Status Filter Chips & Filter Card -->
+<div class="sgt-card mb-3">
+  <div class="sgt-card-body">
+    <!-- Status Quick Chips -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div class="d-flex flex-wrap gap-2">
+        <a href="?{% if meta.firm_id %}firm={{ meta.firm_id }}&{% endif %}{% if meta.q %}q={{ meta.q|urlencode }}&{% endif %}{% if meta.from_date %}from_date={{ meta.from_date }}&{% endif %}{% if meta.to_date %}to_date={{ meta.to_date }}&{% endif %}{% if meta.sort %}sort={{ meta.sort }}{% endif %}"
+           class="sgt-chip {% if not meta.status %}active{% endif %}">
+          All <span class="sgt-chip-count">{{ meta.status_counts.all }}</span>
+        </a>
+        <a href="?status=pending{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}{% if meta.q %}&q={{ meta.q|urlencode }}{% endif %}{% if meta.from_date %}&from_date={{ meta.from_date }}{% endif %}{% if meta.to_date %}&to_date={{ meta.to_date }}{% endif %}{% if meta.sort %}&sort={{ meta.sort }}{% endif %}"
+           class="sgt-chip chip-pending {% if meta.status == 'pending' %}active{% endif %}">
+          <i class="bi bi-hourglass-split"></i> Pending <span class="sgt-chip-count">{{ meta.status_counts.pending }}</span>
+        </a>
+        <a href="?status=done{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}{% if meta.q %}&q={{ meta.q|urlencode }}{% endif %}{% if meta.from_date %}&from_date={{ meta.from_date }}{% endif %}{% if meta.to_date %}&to_date={{ meta.to_date }}{% endif %}{% if meta.sort %}&sort={{ meta.sort }}{% endif %}"
+           class="sgt-chip chip-done {% if meta.status == 'done' %}active{% endif %}">
+          <i class="bi bi-check-circle"></i> Done <span class="sgt-chip-count">{{ meta.status_counts.done }}</span>
+        </a>
+        <a href="?status=cancel{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}{% if meta.q %}&q={{ meta.q|urlencode }}{% endif %}{% if meta.from_date %}&from_date={{ meta.from_date }}{% endif %}{% if meta.to_date %}&to_date={{ meta.to_date }}{% endif %}{% if meta.sort %}&sort={{ meta.sort }}{% endif %}"
+           class="sgt-chip chip-cancel {% if meta.status == 'cancel' %}active{% endif %}">
+          <i class="bi bi-x-circle"></i> Cancelled <span class="sgt-chip-count">{{ meta.status_counts.cancel }}</span>
+        </a>
+      </div>
+
+      {% if meta.q or meta.status or meta.from_date or meta.to_date or meta.vehicle or meta.location or meta.due_only or meta.date_preset %}
+      <a href="{% url 'entries_list' %}{% if meta.firm_id %}?firm={{ meta.firm_id }}{% endif %}"
+         class="btn btn-sm btn-link text-danger text-decoration-none p-0 fw-semibold">
+        <i class="bi bi-x-lg"></i> Clear all filters
+      </a>
+      {% endif %}
+    </div>
+
+    <!-- Advanced Filter Form -->
+    <form method="get" action="{% url 'entries_list' %}" id="filterForm" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4 col-lg-3">
+        <label class="form-label small text-muted fw-semibold mb-1">Search</label>
+        <input type="search" name="q" value="{{ meta.q }}" class="form-control form-control-sm"
+               placeholder="LR no, vehicle, route, party, status...">
+      </div>
+
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">Firm</label>
+        <select name="firm" class="form-select form-select-sm">
+          <option value="">All Firms</option>
+          {% for f in all_firms %}
+          <option value="{{ f.id }}" {% if meta.firm_id == f.id|stringformat:'s' %}selected{% endif %}>{{ f.firm_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="pending" {% if meta.status == 'pending' %}selected{% endif %}>Pending</option>
+          <option value="done" {% if meta.status == 'done' %}selected{% endif %}>Done</option>
+          <option value="cancel" {% if meta.status == 'cancel' %}selected{% endif %}>Cancel</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">From Date</label>
+        <input type="date" name="from_date" value="{{ meta.from_date }}" class="form-control form-control-sm">
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">To Date</label>
+        <input type="date" name="to_date" value="{{ meta.to_date }}" class="form-control form-control-sm">
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-1">
+        <label class="form-label small text-muted fw-semibold mb-1">Rows</label>
+        <select name="per_page" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+          <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+          <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+          <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">Vehicle</label>
+        <input type="text" name="vehicle" value="{{ meta.vehicle }}" list="vehicleSuggestions"
+               class="form-control form-control-sm text-uppercase" placeholder="Filter vehicle">
+        <datalist id="vehicleSuggestions">
+          {% for v in all_vehicles %}<option value="{{ v }}">{% endfor %}
+        </datalist>
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">Route</label>
+        <input type="text" name="location" value="{{ meta.location }}" list="locationSuggestions"
+               class="form-control form-control-sm" placeholder="Filter route">
+        <datalist id="locationSuggestions">
+          {% for loc in all_locations %}<option value="{{ loc }}">{% endfor %}
+        </datalist>
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label small text-muted fw-semibold mb-1">Sort By</label>
+        <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="date_desc" {% if meta.sort == 'date_desc' %}selected{% endif %}>Newest Date</option>
+          <option value="date_asc" {% if meta.sort == 'date_asc' %}selected{% endif %}>Oldest Date</option>
+          <option value="lr_desc" {% if meta.sort == 'lr_desc' %}selected{% endif %}>LR No. (High → Low)</option>
+          <option value="lr_asc" {% if meta.sort == 'lr_asc' %}selected{% endif %}>LR No. (Low → High)</option>
+          <option value="amount_desc" {% if meta.sort == 'amount_desc' %}selected{% endif %}>Freight (High → Low)</option>
+          <option value="amount_asc" {% if meta.sort == 'amount_asc' %}selected{% endif %}>Freight (Low → High)</option>
+          <option value="balance_desc" {% if meta.sort == 'balance_desc' %}selected{% endif %}>Balance Due (High → Low)</option>
+          <option value="status_asc" {% if meta.sort == 'status_asc' %}selected{% endif %}>Status (A → Z)</option>
+          <option value="vehicle_asc" {% if meta.sort == 'vehicle_asc' %}selected{% endif %}>Vehicle (A → Z)</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <div class="form-check form-switch mt-3">
+          <input class="form-check-input" type="checkbox" name="due_only" value="1" id="dueOnlyCheck"
+                 {% if meta.due_only %}checked{% endif %} onchange="this.form.submit()">
+          <label class="form-check-label small fw-semibold" for="dueOnlyCheck">Balance Due Only</label>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-4 d-flex gap-2 justify-content-lg-end flex-wrap">
+        <button type="submit" class="btn btn-sgt-primary btn-sm px-3">
+          <i class="bi bi-funnel-fill me-1"></i> Apply Filters
+        </button>
+        <a href="?preset=week{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}"
+           class="btn btn-sm {% if meta.date_preset == 'week' %}btn-primary{% else %}btn-sgt-soft{% endif %}">7D</a>
+        <a href="?preset=today{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}"
+           class="btn btn-sm {% if meta.date_preset == 'today' %}btn-primary{% else %}btn-sgt-soft{% endif %}">Today</a>
+        <a href="?preset=month{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}"
+           class="btn btn-sm {% if meta.date_preset == 'month' %}btn-primary{% else %}btn-sgt-soft{% endif %}">Month</a>
+        <a href="?preset=all{% if meta.firm_id %}&firm={{ meta.firm_id }}{% endif %}"
+           class="btn btn-sm {% if meta.date_preset == 'all' %}btn-primary{% else %}btn-sgt-soft{% endif %}">All</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Entries Table Card -->
+<div class="sgt-card">
+  <div class="sgt-table-wrap">
+    <table class="sgt-table" id="entriesTable">
+      <thead>
+        <tr>
+          <th style="width:38px;">
+            <input type="checkbox" class="form-check-input" id="selectAllRows" title="Select all">
+          </th>
+          <th>
+            <a href="?{{ filter_querystring }}&sort={% if meta.sort == 'lr_desc' %}lr_asc{% else %}lr_desc{% endif %}">
+              LR No. <i class="bi bi-arrow-down-up opacity-50"></i>
+            </a>
+          </th>
+          <th>
+            <a href="?{{ filter_querystring }}&sort={% if meta.sort == 'date_desc' %}date_asc{% else %}date_desc{% endif %}">
+              Date <i class="bi bi-arrow-down-up opacity-50"></i>
+            </a>
+          </th>
+          <th>Firm</th>
+          <th>
+            <a href="?{{ filter_querystring }}&sort=vehicle_asc">Vehicle</a>
+          </th>
+          <th>Route / Party</th>
+          <th class="text-end">
+            <a href="?{{ filter_querystring }}&sort={% if meta.sort == 'amount_desc' %}amount_asc{% else %}amount_desc{% endif %}">
+              Freight <i class="bi bi-arrow-down-up opacity-50"></i>
+            </a>
+          </th>
+          <th>Cash</th>
+          <th>Diesel</th>
+          <th>RTGS</th>
+          <th class="text-end">Comm.</th>
+          <th class="text-end">Co. Freight</th>
+          <th class="text-end">
+            <a href="?{{ filter_querystring }}&sort={% if meta.sort == 'balance_desc' %}balance_asc{% else %}balance_desc{% endif %}">
+              Balance <i class="bi bi-arrow-down-up opacity-50"></i>
+            </a>
+          </th>
+          <th>
+            <a href="?{{ filter_querystring }}&sort={% if meta.sort == 'status_asc' %}status_desc{% else %}status_asc{% endif %}">
+              Status
+            </a>
+          </th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr id="entry-row-{{ entry.id }}">
+          <td>
+            <input type="checkbox" class="form-check-input row-check" value="{{ entry.id }}">
+          </td>
+          <td>
+            <a href="{% url 'entry_detail' entry.id %}" class="fw-bold">#{{ entry.lr_no }}</a>
+          </td>
+          <td class="text-nowrap text-muted">{{ entry.date|date:"d M Y" }}</td>
+          <td>
+            <span class="badge bg-light text-dark border" style="font-size:11px;">{{ entry.firm_name.firm_name|truncatechars:18 }}</span>
+          </td>
+          <td class="fw-semibold text-nowrap">{{ entry.vehicle_no|upper }}</td>
+          <td>
+            <div class="fw-medium">{{ entry.location }}</div>
+            {% if entry.party_name %}
+              <small class="text-muted">{{ entry.party_name }}</small>
+            {% endif %}
+          </td>
+          <td class="text-end fw-semibold text-nowrap">₹{{ entry.amount|floatformat:2|intcomma }}</td>
+
+          <!-- Cash -->
+          <td class="text-nowrap">
+            <div class="sgt-pay-cell">
+              <span class="fw-semibold" id="cash-val-{{ entry.id }}">₹{{ entry.cash|floatformat:2|intcomma }}</span>
+              <div class="sgt-pay-actions">
+                <button type="button" class="sgt-icon-btn" title="Add Cash"
+                        onclick="openPaymentModal({{ entry.id }}, {{ entry.lr_no }}, 'cash', 'add')">
+                  <i class="bi bi-plus"></i>
+                </button>
+                <button type="button" class="sgt-icon-btn" title="View Cash History"
+                        onclick="openPaymentModal({{ entry.id }}, {{ entry.lr_no }}, 'cash', 'view')">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+            </div>
+          </td>
+
+          <!-- Diesel -->
+          <td class="text-nowrap">
+            <div class="sgt-pay-cell">
+              <span class="fw-semibold" id="diesel-val-{{ entry.id }}">₹{{ entry.diesel|floatformat:2|intcomma }}</span>
+              <div class="sgt-pay-actions">
+                <button type="button" class="sgt-icon-btn" title="Add Diesel"
+                        onclick="openPaymentModal({{ entry.id }}, {{ entry.lr_no }}, 'diesel', 'add')">
+                  <i class="bi bi-plus"></i>
+                </button>
+                <button type="button" class="sgt-icon-btn" title="View Diesel History"
+                        onclick="openPaymentModal({{ entry.id }}, {{ entry.lr_no }}, 'diesel', 'view')">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+            </div>
+          </td>
+
+          <!-- RTGS -->
+          <td class="text-nowrap">
+            <div class="sgt-pay-cell">
+              <span class="fw-semibold" id="rtgs-val-{{ entry.id }}">₹{{ entry.rtgs|floatformat:2|intcomma }}</span>
+              <div class="sgt-pay-actions">
+                <button type="button" class="sgt-icon-btn" title="Add RTGS"
+                        onclick="openPaymentModal({{ entry.id }}, {{ entry.lr_no }}, 'rtgs', 'add')">
+                  <i class="bi bi-plus"></i>
+                </button>
+                <button type="button" class="sgt-icon-btn" title="View RTGS History"
+                        onclick="openPaymentModal({{ entry.id }}, {{ entry.lr_no }}, 'rtgs', 'view')">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+            </div>
+          </td>
+
+          <td class="text-end text-nowrap text-muted">₹{{ entry.commission|floatformat:2|intcomma }}</td>
+          <td class="text-end text-nowrap text-muted">₹{{ entry.company_frade|floatformat:2|intcomma }}</td>
+
+          <td class="text-end text-nowrap">
+            <span class="fw-bold {% if entry.total_balance > 0 %}text-danger{% else %}text-success{% endif %}"
+                  id="balance-val-{{ entry.id }}">
+              ₹{{ entry.total_balance|floatformat:2|intcomma }}
+            </span>
+          </td>
+
+          <!-- Inline Status Update Dropdown -->
+          <td>
+            <select class="sgt-status-select sgt-status-{{ entry.status }}"
+                    data-prev-status="{{ entry.status }}"
+                    onchange="SGT.updateEntryStatus(this, {{ entry.id }})">
+              <option value="pending" {% if entry.status == 'pending' %}selected{% endif %}>Pending</option>
+              <option value="done" {% if entry.status == 'done' %}selected{% endif %}>Done</option>
+              <option value="cancel" {% if entry.status == 'cancel' %}selected{% endif %}>Cancel</option>
+            </select>
+          </td>
+
+          <!-- Actions -->
+          <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm">
+              <a href="{% url 'entry_detail' entry.id %}" class="btn btn-sgt-soft py-1 px-2" title="View Receipt">
+                <i class="bi bi-receipt"></i>
+              </a>
+              <button type="button" class="btn btn-sgt-soft py-1 px-2" title="Queue PDF Receipt"
+                      onclick="SGT.generateReport('pdf', {single_entry_id: {{ entry.id }}})">
+                <i class="bi bi-file-earmark-pdf text-danger"></i>
+              </button>
+              <a href="{% url 'edit_entry' entry.id %}" class="btn btn-sgt-soft py-1 px-2" title="Edit Entry">
+                <i class="bi bi-pencil-square text-primary"></i>
+              </a>
+              <button type="button" class="btn btn-sgt-soft py-1 px-2" title="Delete Entry"
+                      onclick="openDeleteModal({{ entry.id }}, {{ entry.lr_no }})">
+                <i class="bi bi-trash text-danger"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="15" class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+            <div class="fw-semibold mb-1">No matching entries found</div>
+            <div class="small">Try adjusting your search or filter criteria, or add a new entry.</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination Footer -->
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-3 border-top">
+    <div class="small text-muted">
+      Showing <strong>{{ page_obj.start_index }}</strong>–<strong>{{ page_obj.end_index }}</strong> of
+      <strong>{{ page_obj.paginator.count }}</strong> entries
+    </div>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if filter_querystring %}&{{ filter_querystring }}{% endif %}">
+            <i class="bi bi-chevron-left"></i>
+          </a>
+        </li>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+          {% elif num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ num }}{% if filter_querystring %}&{{ filter_querystring }}{% endif %}">{{ num }}</a>
+            </li>
+          {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if filter_querystring %}&{{ filter_querystring }}{% endif %}">
+            <i class="bi bi-chevron-right"></i>
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Sticky Bulk Action Bar -->
+<div class="sgt-bulk-bar" id="bulkBar">
+  <span class="fw-semibold"><span id="bulkCount">0</span> selected</span>
+  <div class="vr bg-secondary"></div>
+  <button type="button" class="btn btn-sm btn-warning fw-semibold" onclick="bulkUpdateStatus('pending')">Mark Pending</button>
+  <button type="button" class="btn btn-sm btn-success fw-semibold" onclick="bulkUpdateStatus('done')">Mark Done</button>
+  <button type="button" class="btn btn-sm btn-danger fw-semibold" onclick="bulkUpdateStatus('cancel')">Mark Cancel</button>
+  <button type="button" class="btn btn-sm btn-outline-light" onclick="exportSelected('pdf')">
+    <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+  </button>
+  <button type="button" class="btn btn-sm btn-outline-light" onclick="exportSelected('excel')">
+    <i class="bi bi-file-earmark-excel me-1"></i>Excel
+  </button>
+</div>
+
+<!-- Reusable Payment Modal (Add + History) -->
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow" style="border-radius:16px;">
+      <div class="modal-header border-bottom">
+        <h6 class="modal-title fw-bold" id="paymentModalTitle">Payment</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="nav nav-pills nav-fill mb-3" role="tablist">
+          <li class="nav-item">
+            <button class="nav-link active" id="tabAddBtn" data-bs-toggle="pill" data-bs-target="#tabAddPay" type="button">
+              <i class="bi bi-plus-circle me-1"></i> Add Payment
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" id="tabHistoryBtn" data-bs-toggle="pill" data-bs-target="#tabHistoryPay" type="button">
+              <i class="bi bi-clock-history me-1"></i> Payment History
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="tabAddPay">
+            <form id="addPaymentForm">
+              {% csrf_token %}
+              <input type="hidden" name="id" id="payEntryId">
+              <input type="hidden" name="col_name" id="payColName">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Amount (₹)</label>
+                <input type="number" step="0.01" min="0.01" name="cash" id="payAmountInput"
+                       class="form-control" placeholder="Enter amount" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Payment Date</label>
+                <input type="date" name="date" id="payDateInput" class="form-control" value="{{ today_iso }}" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Note (optional)</label>
+                <input type="text" name="note" id="payNoteInput" class="form-control" placeholder="Ref no, pump name, remarks...">
+              </div>
+              <button type="submit" class="btn btn-sgt-primary w-100">
+                <i class="bi bi-check2-circle me-1"></i> Save Payment
+              </button>
+            </form>
+          </div>
+
+          <div class="tab-pane fade" id="tabHistoryPay">
+            <div id="paymentHistoryBody" class="py-2 text-center text-muted small">Loading history...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reusable Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 shadow" style="border-radius:16px;">
+      <div class="modal-body text-center p-4">
+        <div class="sgt-kpi-icon bg-soft-danger mx-auto mb-3"><i class="bi bi-trash3"></i></div>
+        <h6 class="fw-bold mb-1">Delete Entry?</h6>
+        <p class="text-muted small mb-3" id="deleteModalText">This will permanently remove this entry and its payment history.</p>
+        <form method="post" action="{% url 'delete_entry' %}">
+          {% csrf_token %}
+          <input type="hidden" name="d_id" id="deleteEntryId">
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sgt-soft flex-fill" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger flex-fill fw-semibold" style="border-radius:10px;">Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const currentFilters = {
+    firm: "{{ meta.firm_id }}",
+    q: "{{ meta.q|escapejs }}",
+    status: "{{ meta.status }}",
+    from_date: "{{ meta.from_date }}",
+    to_date: "{{ meta.to_date }}",
+    vehicle: "{{ meta.vehicle|escapejs }}",
+    location: "{{ meta.location|escapejs }}",
+    due_only: "{{ meta.due_only|yesno:'1,' }}",
+    sort: "{{ meta.sort }}",
+  };
+
+  function exportCurrentFilter(format) {
+    SGT.generateReport(format, currentFilters);
+  }
+
+  // Row selection & Bulk Bar
+  function getSelectedIds() {
+    return Array.from(document.querySelectorAll(".row-check:checked")).map((c) => c.value);
+  }
+
+  function updateBulkBar() {
+    const ids = getSelectedIds();
+    const bar = document.getElementById("bulkBar");
+    const count = document.getElementById("bulkCount");
+    count.textContent = ids.length;
+    bar.classList.toggle("show", ids.length > 0);
+  }
+
+  document.getElementById("selectAllRows")?.addEventListener("change", function () {
+    document.querySelectorAll(".row-check").forEach((cb) => {
+      cb.checked = this.checked;
+      cb.closest("tr").classList.toggle("row-selected", this.checked);
+    });
+    updateBulkBar();
+  });
+
+  document.querySelectorAll(".row-check").forEach((cb) => {
+    cb.addEventListener("change", function () {
+      this.closest("tr").classList.toggle("row-selected", this.checked);
+      updateBulkBar();
+    });
+  });
+
+  function bulkUpdateStatus(status) {
+    const ids = getSelectedIds();
+    if (!ids.length) return;
+    fetch("/api/entries/bulk-status/", {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": SGT.csrfToken(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ids, status }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.ok) {
+          SGT.toast(data.message, "success");
+          setTimeout(() => window.location.reload(), 650);
+        } else {
+          SGT.toast(data.error || "Bulk update failed.", "error");
+        }
+      });
+  }
+
+  function exportSelected(format) {
+    const ids = getSelectedIds();
+    if (!ids.length) return;
+    SGT.generateReport(format, { ids: ids.join(",") });
+  }
+
+  // Payment Modal
+  let paymentModalInstance = null;
+  let activePayEntryId = null;
+  let activePayType = null;
+
+  function loadPaymentHistory(entryId, type) {
+    const body = document.getElementById("paymentHistoryBody");
+    body.innerHTML = `<div class="py-3 text-muted small">Loading...</div>`;
+    const urls = {
+      cash: "/view_cash_popup_entry/",
+      diesel: "/view_diesel_popup_entry/",
+      rtgs: "/view_rtgs_popup_entry/",
+    };
+    fetch(`${urls[type]}?eid=${entryId}`)
+      .then((r) => r.json())
+      .then((data) => {
+        const items = data.entry_history || [];
+        if (!items.length) {
+          body.innerHTML = `<div class="py-4 text-muted small">No ${type.toUpperCase()} payments recorded yet.</div>`;
+          return;
+        }
+        body.innerHTML = `
+          <div class="list-group list-group-flush text-start">
+            ${items.map((it) => `
+              <div class="list-group-item d-flex justify-content-between align-items-center px-1">
+                <div>
+                  <div class="fw-semibold">₹${SGT.formatINR(it.amount)}</div>
+                  <small class="text-muted">${SGT.escapeHtml(it.date)}${it.note ? " · " + SGT.escapeHtml(it.note) : ""}</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2"
+                        onclick="deletePayment('${SGT.escapeHtml(type)}', ${Number(it.id)})">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>`).join("")}
+          </div>`;
+      });
+  }
+
+  function openPaymentModal(entryId, lrNo, type, tab) {
+    activePayEntryId = entryId;
+    activePayType = type;
+    document.getElementById("paymentModalTitle").textContent = `${type.toUpperCase()} Payment — LR #${lrNo}`;
+    document.getElementById("payEntryId").value = entryId;
+    document.getElementById("payColName").value = type;
+    document.getElementById("payAmountInput").value = "";
+    document.getElementById("payNoteInput").value = "";
+
+    if (!paymentModalInstance) {
+      paymentModalInstance = new bootstrap.Modal(document.getElementById("paymentModal"));
+    }
+    paymentModalInstance.show();
+
+    const addTab = new bootstrap.Tab(document.getElementById("tabAddBtn"));
+    const histTab = new bootstrap.Tab(document.getElementById("tabHistoryBtn"));
+    if (tab === "view") {
+      histTab.show();
+      loadPaymentHistory(entryId, type);
+    } else {
+      addTab.show();
+    }
+  }
+
+  document.getElementById("tabHistoryBtn")?.addEventListener("shown.bs.tab", function () {
+    if (activePayEntryId && activePayType) {
+      loadPaymentHistory(activePayEntryId, activePayType);
+    }
+  });
+
+  function updateRowMoney(data) {
+    const id = data.entry_id;
+    const c = document.getElementById(`cash-val-${id}`);
+    const d = document.getElementById(`diesel-val-${id}`);
+    const r = document.getElementById(`rtgs-val-${id}`);
+    const b = document.getElementById(`balance-val-${id}`);
+    if (c) c.textContent = "₹" + SGT.formatINR(data.cash);
+    if (d) d.textContent = "₹" + SGT.formatINR(data.diesel);
+    if (r) r.textContent = "₹" + SGT.formatINR(data.rtgs);
+    if (b) {
+      const balNum = parseFloat(data.total_balance);
+      b.textContent = "₹" + SGT.formatINR(balNum);
+      b.classList.toggle("text-danger", balNum > 0);
+      b.classList.toggle("text-success", balNum <= 0);
+    }
+  }
+
+  document.getElementById("addPaymentForm")?.addEventListener("submit", function (e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    fetch("/add_popup_entry/", {
+      method: "POST",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      body: formData,
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.ok) {
+          SGT.toast(data.message, "success");
+          updateRowMoney(data);
+          this.reset();
+          document.getElementById("payDateInput").value = "{{ today_iso }}";
+          document.getElementById("payEntryId").value = activePayEntryId;
+          document.getElementById("payColName").value = activePayType;
+          new bootstrap.Tab(document.getElementById("tabHistoryBtn")).show();
+          loadPaymentHistory(activePayEntryId, activePayType);
+        } else {
+          SGT.toast(data.error || "Could not add payment.", "error");
+        }
+      });
+  });
+
+  function deletePayment(type, paymentId) {
+    if (!confirm("Delete this payment entry? Balance will be recalculated automatically.")) return;
+    const fd = new FormData();
+    fd.append("type", type);
+    fd.append("payment_id", paymentId);
+    fd.append("csrfmiddlewaretoken", SGT.csrfToken());
+    fetch("/api/payments/delete/", {
+      method: "POST",
+      body: fd,
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.ok) {
+          SGT.toast(data.message, "success");
+          updateRowMoney(data);
+          loadPaymentHistory(activePayEntryId, activePayType);
+        } else {
+          SGT.toast(data.error || "Failed to delete payment.", "error");
+        }
+      });
+  }
+
+  // Delete Entry Modal
+  let deleteModalInstance = null;
+  function openDeleteModal(id, lrNo) {
+    document.getElementById("deleteEntryId").value = id;
+    document.getElementById("deleteModalText").textContent =
+      `Permanently delete LR #${lrNo} and all associated payment records?`;
+    if (!deleteModalInstance) {
+      deleteModalInstance = new bootstrap.Modal(document.getElementById("deleteModal"));
+    }
+    deleteModalInstance.show();
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends 'base1.html' %}
+{% block title %}Reports Center{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">Reports Center</h1>
+    <p class="sgt-page-subtitle">All background-generated PDF, Excel, and CSV reports ready for download.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sgt-soft btn-sm" onclick="SGT.generateReport('pdf', {})">
+      <i class="bi bi-file-earmark-pdf text-danger me-1"></i> Generate All PDF
+    </button>
+    <button type="button" class="btn btn-sgt-soft btn-sm" onclick="SGT.generateReport('excel', {})">
+      <i class="bi bi-file-earmark-excel text-success me-1"></i> Generate All Excel
+    </button>
+    <button type="button" class="btn btn-sgt-soft btn-sm" onclick="SGT.generateReport('csv', {})">
+      <i class="bi bi-filetype-csv text-info me-1"></i> Generate All CSV
+    </button>
+  </div>
+</div>
+
+<div class="sgt-card">
+  <div class="sgt-table-wrap">
+    <table class="sgt-table">
+      <thead>
+        <tr>
+          <th>Report</th>
+          <th>Format</th>
+          <th>Filters Applied</th>
+          <th>Rows</th>
+          <th>Size</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr>
+          <td class="fw-semibold">
+            {% if not job.is_read %}<span class="badge bg-primary me-1" style="font-size:10px;">NEW</span>{% endif %}
+            {{ job.title }}
+          </td>
+          <td>
+            <span class="badge {% if job.report_format == 'pdf' %}bg-danger{% elif job.report_format == 'excel' %}bg-success{% else %}bg-info text-dark{% endif %}">
+              {{ job.report_format|upper }}
+            </span>
+          </td>
+          <td class="text-muted small">{{ job.filters_summary|default:"—" }}</td>
+          <td>{{ job.row_count }}</td>
+          <td class="text-muted">{% if job.status == 'ready' %}{{ job.human_size }}{% else %}—{% endif %}</td>
+          <td>
+            {% if job.status == 'ready' %}
+              <span class="sgt-badge sgt-badge-ready"><i class="bi bi-check-circle-fill"></i> Ready</span>
+            {% elif job.status == 'failed' %}
+              <span class="sgt-badge sgt-badge-failed" title="{{ job.error_message }}"><i class="bi bi-x-circle-fill"></i> Failed</span>
+            {% else %}
+              <span class="sgt-badge sgt-badge-processing"><span class="spinner-border spinner-border-sm" style="width:10px;height:10px;"></span> Generating</span>
+            {% endif %}
+          </td>
+          <td class="text-muted text-nowrap small">{{ job.created_at|date:"d M Y, h:i A" }}</td>
+          <td class="text-end text-nowrap">
+            {% if job.status == 'ready' %}
+              <a href="{% url 'report_download' job.id %}" class="btn btn-sgt-primary btn-sm py-1 px-2">
+                <i class="bi bi-download me-1"></i> Download
+              </a>
+            {% endif %}
+            <form method="post" action="{% url 'report_delete' job.id %}" class="d-inline" onsubmit="return confirm('Delete this report file?');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sgt-soft btn-sm py-1 px-2 text-danger" title="Delete">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" class="text-center py-5 text-muted">
+            <i class="bi bi-file-earmark-arrow-down fs-1 d-block mb-2 opacity-50"></i>
+            <div class="fw-semibold mb-1">No reports generated yet</div>
+            <div class="small">Use the buttons above or Export in the Entries Ledger to queue a report in the background.</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

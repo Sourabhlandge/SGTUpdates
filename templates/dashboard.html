@@ -1,0 +1,467 @@
+{% extends 'base1.html' %}
+{% load humanize %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">
+      {% if selected_firm %}{{ selected_firm.firm_name }}{% else %}Business Dashboard{% endif %}
+    </h1>
+    <p class="sgt-page-subtitle">Real-time overview of freight, advances, pending balances, and trips.</p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="btn-group" role="group">
+      <a href="?preset=week{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}"
+         class="btn btn-sm {% if date_preset == 'week' %}btn-primary{% else %}btn-sgt-soft{% endif %}">7 Days</a>
+      <a href="?preset=today{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}"
+         class="btn btn-sm {% if date_preset == 'today' %}btn-primary{% else %}btn-sgt-soft{% endif %}">Today</a>
+      <a href="?preset=month{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}"
+         class="btn btn-sm {% if date_preset == 'month' %}btn-primary{% else %}btn-sgt-soft{% endif %}">This Month</a>
+      <a href="?preset=all{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}"
+         class="btn btn-sm {% if date_preset == 'all' %}btn-primary{% else %}btn-sgt-soft{% endif %}">All Time</a>
+    </div>
+    <button type="button" class="btn btn-sgt-soft btn-sm d-inline-flex align-items-center gap-1"
+            onclick="SGT.generateReport('excel', {firm: '{{ selected_firm_id }}', preset: '{{ date_preset }}'})">
+      <i class="bi bi-file-earmark-excel text-success"></i> Export Excel
+    </button>
+    <button type="button" class="btn btn-sgt-soft btn-sm d-inline-flex align-items-center gap-1"
+            onclick="SGT.generateReport('pdf', {firm: '{{ selected_firm_id }}', preset: '{{ date_preset }}'})">
+      <i class="bi bi-file-earmark-pdf text-danger"></i> Export PDF
+    </button>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="sgt-card sgt-kpi">
+      <div>
+        <div class="sgt-kpi-label">Total Freight</div>
+        <div class="sgt-kpi-value">₹{{ kpis.total_amount|floatformat:2|intcomma }}</div>
+        <div class="sgt-kpi-sub">{{ kpis.total_count }} total trips</div>
+      </div>
+      <div class="sgt-kpi-icon bg-soft-primary"><i class="bi bi-currency-rupee"></i></div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="sgt-card sgt-kpi">
+      <div>
+        <div class="sgt-kpi-label">Total Received</div>
+        <div class="sgt-kpi-value text-success">₹{{ kpis.total_received|floatformat:2|intcomma }}</div>
+        <div class="sgt-kpi-sub">Collection rate: <strong>{{ kpis.collection_rate }}%</strong></div>
+      </div>
+      <div class="sgt-kpi-icon bg-soft-success"><i class="bi bi-cash-stack"></i></div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="sgt-card sgt-kpi">
+      <div>
+        <div class="sgt-kpi-label">Balance Due</div>
+        <div class="sgt-kpi-value text-danger">₹{{ kpis.total_balance|floatformat:2|intcomma }}</div>
+        <div class="sgt-kpi-sub">
+          <a href="{% url 'entries_list' %}?due_only=1{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}">
+            View pending dues <i class="bi bi-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+      <div class="sgt-kpi-icon bg-soft-danger"><i class="bi bi-wallet2"></i></div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="sgt-card sgt-kpi">
+      <div>
+        <div class="sgt-kpi-label">Pending Trips</div>
+        <div class="sgt-kpi-value text-warning">{{ kpis.pending_count }}</div>
+        <div class="sgt-kpi-sub">
+          <span class="text-success fw-semibold">{{ kpis.done_count }} done</span> ·
+          <span class="text-danger">{{ kpis.cancel_count }} cancelled</span>
+        </div>
+      </div>
+      <div class="sgt-kpi-icon bg-soft-warning"><i class="bi bi-hourglass-split"></i></div>
+    </div>
+  </div>
+</div>
+
+<!-- Secondary Financial Breakdown Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="sgt-card px-3 py-3">
+      <div class="text-muted small fw-semibold"><i class="bi bi-cash text-success me-1"></i>Cash Paid</div>
+      <div class="fw-bold fs-5 mt-1">₹{{ kpis.total_cash|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="sgt-card px-3 py-3">
+      <div class="text-muted small fw-semibold"><i class="bi bi-fuel-pump text-warning me-1"></i>Diesel Advance</div>
+      <div class="fw-bold fs-5 mt-1">₹{{ kpis.total_diesel|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="sgt-card px-3 py-3">
+      <div class="text-muted small fw-semibold"><i class="bi bi-bank text-primary me-1"></i>RTGS Paid</div>
+      <div class="fw-bold fs-5 mt-1">₹{{ kpis.total_rtgs|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="sgt-card px-3 py-3">
+      <div class="text-muted small fw-semibold"><i class="bi bi-percent text-purple me-1"></i>Commission</div>
+      <div class="fw-bold fs-5 mt-1">₹{{ kpis.total_commission|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Firm Switcher Cards -->
+{% if firm_cards|length > 1 %}
+<div class="row g-3 mb-4">
+  {% for fc in firm_cards %}
+  <div class="col-12 col-md-6">
+    <div class="sgt-card p-3 d-flex align-items-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-3 min-w-0">
+        <div class="sgt-kpi-icon bg-soft-purple"><i class="bi bi-building"></i></div>
+        <div class="min-w-0">
+          <div class="fw-bold text-truncate" style="font-size:15px;">{{ fc.firm.firm_name }}</div>
+          <div class="text-muted small">
+            {{ fc.kpis.total_count }} trips · Freight ₹{{ fc.kpis.total_amount|floatformat:0|intcomma }} ·
+            <span class="text-danger fw-semibold">Due ₹{{ fc.kpis.total_balance|floatformat:0|intcomma }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-shrink-0">
+        <a href="{% url 'entries_list' %}?firm={{ fc.firm.id }}" class="btn btn-sgt-soft btn-sm">Ledger</a>
+        <a href="{% url 'dashboard' %}?firm={{ fc.firm.id }}" class="btn btn-sgt-primary btn-sm">Filter</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-8">
+    <div class="sgt-card h-100">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-bar-chart-line text-primary me-2"></i>Monthly Freight vs. Payments</h6>
+        <span class="badge bg-light text-muted">Trend</span>
+      </div>
+      <div class="sgt-card-body">
+        <div style="height:260px; position:relative;">
+          <canvas id="monthlyChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="sgt-card h-100">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-pie-chart text-success me-2"></i>Payment Mode Split</h6>
+      </div>
+      <div class="sgt-card-body d-flex flex-column justify-content-center">
+        <div style="height:220px; position:relative;">
+          <canvas id="paymentChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-5">
+    <div class="sgt-card h-100">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-donut-chart text-warning me-2"></i>Trip Status Distribution</h6>
+      </div>
+      <div class="sgt-card-body">
+        <div style="height:220px; position:relative;">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="sgt-card h-100">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-truck text-primary me-2"></i>Top Vehicles by Freight</h6>
+        <a href="{% url 'vehicles_view' %}{% if selected_firm_id %}?firm={{ selected_firm_id }}{% endif %}" class="small fw-semibold">View all</a>
+      </div>
+      <div class="sgt-card-body">
+        <div style="height:220px; position:relative;">
+          <canvas id="vehicleChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Trips + Pending Dues -->
+<div class="row g-3">
+  <div class="col-12 col-xl-8">
+    <div class="sgt-card">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-clock-history text-primary me-2"></i>Recent Entries</h6>
+        <a href="{% url 'entries_list' %}{% if selected_firm_id %}?firm={{ selected_firm_id }}{% endif %}" class="small fw-semibold">
+          Open full ledger <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      <div class="sgt-table-wrap">
+        <table class="sgt-table">
+          <thead>
+            <tr>
+              <th>LR No.</th>
+              <th>Date</th>
+              <th>Vehicle</th>
+              <th>Route</th>
+              <th class="text-end">Freight</th>
+              <th class="text-end">Balance</th>
+              <th>Status (Inline)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in recent_entries %}
+            <tr>
+              <td><a href="{% url 'entry_detail' entry.id %}" class="fw-bold">#{{ entry.lr_no }}</a></td>
+              <td class="text-muted text-nowrap">{{ entry.date|date:"d M Y" }}</td>
+              <td class="fw-semibold">{{ entry.vehicle_no|upper }}</td>
+              <td class="text-truncate" style="max-width:160px;">{{ entry.location }}</td>
+              <td class="text-end fw-semibold">₹{{ entry.amount|floatformat:2|intcomma }}</td>
+              <td class="text-end fw-bold {% if entry.total_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                ₹{{ entry.total_balance|floatformat:2|intcomma }}
+              </td>
+              <td>
+                <select class="sgt-status-select sgt-status-{{ entry.status }}"
+                        data-prev-status="{{ entry.status }}"
+                        data-entry-id="{{ entry.id }}"
+                        onchange="SGT.updateEntryStatus(this, Number(this.dataset.entryId))">
+                  <option value="pending" {% if entry.status == 'pending' %}selected{% endif %}>Pending</option>
+                  <option value="done" {% if entry.status == 'done' %}selected{% endif %}>Done</option>
+                  <option value="cancel" {% if entry.status == 'cancel' %}selected{% endif %}>Cancel</option>
+                </select>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">
+                No entries yet. <a href="{% url 'add_entry' %}">Add your first trip entry</a>.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="sgt-card mb-3">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-exclamation-circle text-danger me-2"></i>Top Balance Dues</h6>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for d in pending_dues %}
+        <a href="{% url 'entry_detail' d.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3">
+          <div>
+            <div class="fw-semibold">LR #{{ d.lr_no }} · {{ d.vehicle_no|upper }}</div>
+            <small class="text-muted">{{ d.location }} · {{ d.date|date:"d M" }}</small>
+          </div>
+          <span class="fw-bold text-danger">₹{{ d.total_balance|floatformat:0|intcomma }}</span>
+        </a>
+        {% empty %}
+        <div class="text-center py-4 text-muted small">
+          <i class="bi bi-check-circle text-success fs-4 d-block mb-1"></i>
+          All balances settled!
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="sgt-card">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-signpost-split text-primary me-2"></i>Top Routes</h6>
+        <a href="{% url 'routes_view' %}" class="small fw-semibold">All</a>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for r in top_routes %}
+        <a href="{% url 'entries_list' %}?location={{ r.location|urlencode }}"
+           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3">
+          <div class="min-w-0">
+            <div class="fw-semibold text-truncate">{{ r.location }}</div>
+            <small class="text-muted">{{ r.trips }} trip{{ r.trips|pluralize }}</small>
+          </div>
+          <span class="fw-semibold text-dark">₹{{ r.freight|floatformat:0|intcomma }}</span>
+        </a>
+        {% empty %}
+        <div class="text-center py-3 text-muted small">No route data yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ charts_data|json_script:"sgtChartsData" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const chartData = JSON.parse(document.getElementById("sgtChartsData").textContent);
+  const sgtCharts = [];
+
+  function getThemePalette() {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    return {
+      text: isDark ? "#cbd5e1" : "#475569",
+      grid: isDark ? "rgba(148, 163, 184, 0.14)" : "rgba(15, 23, 42, 0.08)",
+      border: isDark ? "#111827" : "#ffffff",
+    };
+  }
+
+  function applyChartTheme() {
+    const p = getThemePalette();
+    sgtCharts.forEach((ch) => {
+      if (ch.options.plugins?.legend?.labels) ch.options.plugins.legend.labels.color = p.text;
+      if (ch.options.scales?.x) {
+        ch.options.scales.x.ticks = Object.assign(ch.options.scales.x.ticks || {}, { color: p.text });
+        ch.options.scales.x.grid = Object.assign(ch.options.scales.x.grid || {}, { color: p.grid });
+      }
+      if (ch.options.scales?.y) {
+        ch.options.scales.y.ticks = Object.assign(ch.options.scales.y.ticks || {}, { color: p.text });
+        ch.options.scales.y.grid = Object.assign(ch.options.scales.y.grid || {}, { color: p.grid });
+      }
+      if (ch.config.type === "doughnut") {
+        ch.data.datasets.forEach((ds) => { ds.borderColor = p.border; });
+      }
+      ch.update("none");
+    });
+  }
+
+  const initPal = getThemePalette();
+
+  // Monthly Bar Chart
+  const monthlyCtx = document.getElementById("monthlyChart");
+  if (monthlyCtx && window.Chart) {
+    sgtCharts.push(new Chart(monthlyCtx, {
+      type: "bar",
+      data: {
+        labels: chartData.monthly_labels.length ? chartData.monthly_labels : ["No Data"],
+        datasets: [
+          {
+            label: "Freight Amount (₹)",
+            data: chartData.monthly_freight.length ? chartData.monthly_freight : [0],
+            backgroundColor: "rgba(37, 99, 235, 0.85)",
+            borderRadius: 6,
+          },
+          {
+            label: "Received (₹)",
+            data: chartData.monthly_received.length ? chartData.monthly_received : [0],
+            backgroundColor: "rgba(16, 185, 129, 0.85)",
+            borderRadius: 6,
+          },
+          {
+            label: "Balance Due (₹)",
+            data: chartData.monthly_balance.length ? chartData.monthly_balance : [0],
+            backgroundColor: "rgba(239, 68, 68, 0.78)",
+            borderRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { color: initPal.text } } },
+        scales: {
+          x: { ticks: { color: initPal.text }, grid: { color: initPal.grid } },
+          y: { beginAtZero: true, ticks: { color: initPal.text }, grid: { color: initPal.grid } },
+        },
+      },
+    }));
+  }
+
+  // Payment Modes Doughnut
+  const payCtx = document.getElementById("paymentChart");
+  if (payCtx && window.Chart) {
+    sgtCharts.push(new Chart(payCtx, {
+      type: "doughnut",
+      data: {
+        labels: chartData.payment_modes.labels,
+        datasets: [{
+          data: chartData.payment_modes.values,
+          backgroundColor: ["#10b981", "#f59e0b", "#2563eb"],
+          borderWidth: 2,
+          borderColor: initPal.border,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "65%",
+        plugins: { legend: { position: "bottom", labels: { color: initPal.text } } },
+      },
+    }));
+  }
+
+  // Status Split Doughnut
+  const statusCtx = document.getElementById("statusChart");
+  if (statusCtx && window.Chart) {
+    sgtCharts.push(new Chart(statusCtx, {
+      type: "doughnut",
+      data: {
+        labels: chartData.status_split.labels,
+        datasets: [{
+          data: chartData.status_split.values,
+          backgroundColor: ["#f59e0b", "#10b981", "#ef4444"],
+          borderWidth: 2,
+          borderColor: initPal.border,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        plugins: { legend: { position: "bottom", labels: { color: initPal.text } } },
+      },
+    }));
+  }
+
+  // Top Vehicles Horizontal Bar
+  const vehCtx = document.getElementById("vehicleChart");
+  if (vehCtx && window.Chart) {
+    sgtCharts.push(new Chart(vehCtx, {
+      type: "bar",
+      data: {
+        labels: chartData.top_vehicles_labels.length ? chartData.top_vehicles_labels : ["No Data"],
+        datasets: [
+          {
+            label: "Freight (₹)",
+            data: chartData.top_vehicles_freight.length ? chartData.top_vehicles_freight : [0],
+            backgroundColor: "rgba(79, 70, 229, 0.85)",
+            borderRadius: 6,
+          },
+          {
+            label: "Balance Due (₹)",
+            data: chartData.top_vehicles_balance.length ? chartData.top_vehicles_balance : [0],
+            backgroundColor: "rgba(239, 68, 68, 0.78)",
+            borderRadius: 6,
+          },
+        ],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { color: initPal.text } } },
+        scales: {
+          x: { beginAtZero: true, ticks: { color: initPal.text }, grid: { color: initPal.grid } },
+          y: { ticks: { color: initPal.text }, grid: { color: initPal.grid } },
+        },
+      },
+    }));
+  }
+
+  window.addEventListener("sgt:themechange", applyChartTheme);
+</script>
+{% endblock %}

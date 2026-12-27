@@ -1,0 +1,207 @@
+{% extends 'base1.html' %}
+{% load humanize %}
+{% block title %}LR #{{ entry.lr_no }} Receipt{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header no-print">
+  <div>
+    <h1 class="sgt-page-title">LR Receipt #{{ entry.lr_no }}</h1>
+    <p class="sgt-page-subtitle">{{ entry.firm_name.firm_name }} · {{ entry.vehicle_no|upper }} · {{ entry.date|date:"d M Y" }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'entries_list' %}?firm={{ entry.firm_name_id }}" class="btn btn-sgt-soft btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back
+    </a>
+    <button type="button" class="btn btn-sgt-soft btn-sm" onclick="window.print()">
+      <i class="bi bi-printer me-1"></i> Print
+    </button>
+    <button type="button" class="btn btn-sgt-soft btn-sm"
+            onclick="SGT.generateReport('pdf', {single_entry_id: {{ entry.id }}})">
+      <i class="bi bi-file-earmark-pdf text-danger me-1"></i> Queue PDF
+    </button>
+    <a href="{% url 'pdf_report' entry.id %}" target="_blank" class="btn btn-sgt-soft btn-sm">
+      <i class="bi bi-box-arrow-up-right me-1"></i> Open PDF
+    </a>
+    <a href="{% url 'edit_entry' entry.id %}" class="btn btn-sgt-primary btn-sm">
+      <i class="bi bi-pencil-square me-1"></i> Edit Entry
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Main Receipt -->
+  <div class="col-12 col-lg-8">
+    <div class="sgt-card mb-3">
+      <div class="sgt-card-header">
+        <div>
+          <h5 class="fw-bold mb-0">{{ entry.firm_name.firm_name }}</h5>
+          <small class="text-muted">Lorry Receipt / Trip Statement</small>
+        </div>
+        <div class="d-flex align-items-center gap-2 no-print">
+          <span class="small text-muted fw-semibold">Status:</span>
+          <select class="sgt-status-select sgt-status-{{ entry.status }}"
+                  data-prev-status="{{ entry.status }}"
+                  onchange="SGT.updateEntryStatus(this, {{ entry.id }})">
+            <option value="pending" {% if entry.status == 'pending' %}selected{% endif %}>Pending</option>
+            <option value="done" {% if entry.status == 'done' %}selected{% endif %}>Done</option>
+            <option value="cancel" {% if entry.status == 'cancel' %}selected{% endif %}>Cancel</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sgt-card-body">
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="text-muted small">LR Number</div>
+            <div class="fw-bold fs-6">#{{ entry.lr_no }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="text-muted small">Trip Date</div>
+            <div class="fw-bold">{{ entry.date|date:"d M Y" }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="text-muted small">Vehicle Number</div>
+            <div class="fw-bold">{{ entry.vehicle_no|upper }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="text-muted small">Route / Location</div>
+            <div class="fw-bold">{{ entry.location }}</div>
+          </div>
+          {% if entry.party_name %}
+          <div class="col-6 col-md-4">
+            <div class="text-muted small">Party Name</div>
+            <div class="fw-semibold">{{ entry.party_name }}</div>
+          </div>
+          {% endif %}
+          {% if entry.driver_name %}
+          <div class="col-6 col-md-4">
+            <div class="text-muted small">Driver</div>
+            <div class="fw-semibold">{{ entry.driver_name }} {% if entry.driver_phone %}({{ entry.driver_phone }}){% endif %}</div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Payment Progress -->
+        <div class="mb-4">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold">Settlement Progress</span>
+            <span class="fw-bold text-primary">{{ entry.payment_progress }}%</span>
+          </div>
+          <div class="progress" style="height:8px; border-radius:999px;">
+            <div class="progress-bar bg-success" role="progressbar" style="width:{{ entry.payment_progress }}%"></div>
+          </div>
+        </div>
+
+        <!-- Financial Table -->
+        <div class="table-responsive">
+          <table class="table table-bordered align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Description</th>
+                <th class="text-end" style="width:180px;">Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="fw-semibold">Freight Amount</td>
+                <td class="text-end fw-bold">₹{{ entry.amount|floatformat:2|intcomma }}</td>
+              </tr>
+              <tr>
+                <td>Cash Advance Paid</td>
+                <td class="text-end text-success">- ₹{{ entry.cash|floatformat:2|intcomma }}</td>
+              </tr>
+              <tr>
+                <td>Diesel Advance Paid</td>
+                <td class="text-end text-success">- ₹{{ entry.diesel|floatformat:2|intcomma }}</td>
+              </tr>
+              <tr>
+                <td>RTGS Transfer Paid</td>
+                <td class="text-end text-success">- ₹{{ entry.rtgs|floatformat:2|intcomma }}</td>
+              </tr>
+              <tr>
+                <td>Commission</td>
+                <td class="text-end text-muted">- ₹{{ entry.commission|floatformat:2|intcomma }}</td>
+              </tr>
+              <tr>
+                <td>Company Freight (Reference)</td>
+                <td class="text-end text-muted">₹{{ entry.company_frade|floatformat:2|intcomma }}</td>
+              </tr>
+              <tr class="table-light">
+                <td class="fw-bold fs-6">Total Balance Payable</td>
+                <td class="text-end fw-bold fs-5 {% if entry.total_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                  ₹{{ entry.total_balance|floatformat:2|intcomma }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {% if entry.notes %}
+        <div class="mt-3 p-3 bg-light rounded-3">
+          <div class="small fw-bold text-muted mb-1">Remarks</div>
+          <div>{{ entry.notes }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Timeline & Quick Add -->
+  <div class="col-12 col-lg-4">
+    <div class="sgt-card mb-3 no-print">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-plus-circle text-success me-2"></i>Add Payment</h6>
+      </div>
+      <div class="sgt-card-body">
+        <form method="post" action="{% url 'add_popup_entry' %}">
+          {% csrf_token %}
+          <input type="hidden" name="id" value="{{ entry.id }}">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Mode</label>
+            <select name="col_name" class="form-select form-select-sm" required>
+              <option value="cash">Cash</option>
+              <option value="diesel">Diesel</option>
+              <option value="rtgs">RTGS</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Amount (₹)</label>
+            <input type="number" step="0.01" min="0.01" name="cash" class="form-control form-control-sm" placeholder="0.00" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Date</label>
+            <input type="date" name="date" class="form-control form-control-sm" value="{{ today_iso }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Note</label>
+            <input type="text" name="note" class="form-control form-control-sm" placeholder="Optional reference">
+          </div>
+          <button type="submit" class="btn btn-sgt-primary btn-sm w-100">Record Payment</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="sgt-card">
+      <div class="sgt-card-header">
+        <h6 class="sgt-card-title"><i class="bi bi-clock-history text-primary me-2"></i>Payment Timeline</h6>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for item in timeline %}
+        <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+          <div>
+            <span class="badge {% if item.type == 'cash' %}bg-success{% elif item.type == 'diesel' %}bg-warning text-dark{% else %}bg-primary{% endif %} me-1">
+              {{ item.label }}
+            </span>
+            <small class="text-muted">{{ item.date|date:"d M Y" }}</small>
+            {% if item.note %}<div class="small text-muted mt-1">{{ item.note }}</div>{% endif %}
+          </div>
+          <strong class="text-dark">₹{{ item.amount|floatformat:2|intcomma }}</strong>
+        </div>
+        {% empty %}
+        <div class="text-center py-4 text-muted small">No advances or payments recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

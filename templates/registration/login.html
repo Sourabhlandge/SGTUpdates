@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — Shri Ganesh Transport</title>
+  <link rel="icon" href="{% static 'images/icons/delivery-truck.png' %}">
+  <link href="{% static 'assets/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/sgt_modern.css' %}" rel="stylesheet">
+</head>
+<body>
+<div class="sgt-auth-wrap">
+  <div class="sgt-auth-card row g-0">
+    <div class="col-md-5 sgt-auth-side d-none d-md-flex">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-4">
+          <div class="sgt-brand-icon">
+            <img src="{% static 'images/icons/delivery-truck.png' %}" alt="SGT">
+          </div>
+          <div>
+            <div class="fw-bold fs-5">Shri Ganesh Transport</div>
+            <div style="font-size:12px; color:#94a3b8;">Transport Management ERP</div>
+          </div>
+        </div>
+        <h4 class="fw-bold mb-3">Modern Freight &amp; Ledger Control</h4>
+        <p class="small" style="color:#cbd5e1;">
+          Manage trips, inline status updates, vehicle &amp; route analytics, advance histories, and background PDF/Excel reports from one unified workspace.
+        </p>
+      </div>
+      <div class="small" style="color:#94a3b8;">
+        <i class="bi bi-shield-check me-1"></i> Secure Operator Console
+      </div>
+    </div>
+
+    <div class="col-md-7 p-4 p-md-5 bg-white">
+      <h3 class="fw-bold mb-1">Welcome back</h3>
+      <p class="text-muted small mb-4">Sign in to continue to your transport dashboard.</p>
+
+      {% if form.errors %}
+        <div class="alert alert-danger py-2 small rounded-3">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          {% if form.non_field_errors %}
+            {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+          {% else %}
+            Invalid username or password. Please try again.
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Username</label>
+          <input type="text" name="username" class="form-control form-control-lg" placeholder="Enter username" required autofocus>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold">Password</label>
+          <input type="password" name="password" class="form-control form-control-lg" placeholder="Enter password" required>
+        </div>
+        <button type="submit" class="btn btn-sgt-primary w-100 py-2 fs-6">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+</body>
+</html>

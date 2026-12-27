@@ -1,0 +1,65 @@
+{% extends 'base1.html' %}
+{% load humanize %}
+{% block title %}Vehicles Analytics{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">Vehicles Performance</h1>
+    <p class="sgt-page-subtitle">Trip counts, freight generated, payments, and pending balance by truck.</p>
+  </div>
+  <form method="get" class="d-flex gap-2">
+    {% if selected_firm_id %}<input type="hidden" name="firm" value="{{ selected_firm_id }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search vehicle no...">
+    <button class="btn btn-sgt-primary btn-sm">Filter</button>
+  </form>
+</div>
+
+<div class="sgt-card">
+  <div class="sgt-table-wrap">
+    <table class="sgt-table">
+      <thead>
+        <tr>
+          <th>Vehicle No.</th>
+          <th class="text-center">Trips</th>
+          <th class="text-center">Pending</th>
+          <th class="text-center">Done</th>
+          <th class="text-end">Total Freight</th>
+          <th class="text-end">Cash</th>
+          <th class="text-end">Diesel</th>
+          <th class="text-end">RTGS</th>
+          <th class="text-end">Balance Due</th>
+          <th>Last Trip</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in vehicles %}
+        <tr>
+          <td class="fw-bold"><i class="bi bi-truck text-primary me-1"></i>{{ v.vehicle_no|upper }}</td>
+          <td class="text-center fw-semibold">{{ v.trips }}</td>
+          <td class="text-center"><span class="sgt-badge sgt-badge-pending">{{ v.pending_trips }}</span></td>
+          <td class="text-center"><span class="sgt-badge sgt-badge-done">{{ v.done_trips }}</span></td>
+          <td class="text-end fw-semibold">₹{{ v.total_freight|floatformat:2|intcomma }}</td>
+          <td class="text-end text-muted">₹{{ v.total_cash|floatformat:2|intcomma }}</td>
+          <td class="text-end text-muted">₹{{ v.total_diesel|floatformat:2|intcomma }}</td>
+          <td class="text-end text-muted">₹{{ v.total_rtgs|floatformat:2|intcomma }}</td>
+          <td class="text-end fw-bold {% if v.total_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+            ₹{{ v.total_balance|floatformat:2|intcomma }}
+          </td>
+          <td class="text-muted text-nowrap">{{ v.last_trip|date:"d M Y" }}</td>
+          <td class="text-end">
+            <a href="{% url 'entries_list' %}?vehicle={{ v.vehicle_no|urlencode }}{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}"
+               class="btn btn-sgt-soft btn-sm py-1 px-2">View Trips</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="11" class="text-center py-5 text-muted">No vehicle records found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

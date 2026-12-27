@@ -1,0 +1,59 @@
+{% extends 'base1.html' %}
+{% load humanize %}
+{% block title %}Routes Analytics{% endblock %}
+
+{% block content %}
+<div class="sgt-page-header">
+  <div>
+    <h1 class="sgt-page-title">Routes &amp; Locations</h1>
+    <p class="sgt-page-subtitle">Revenue, trip frequency, average freight, and balance due per route.</p>
+  </div>
+  <form method="get" class="d-flex gap-2">
+    {% if selected_firm_id %}<input type="hidden" name="firm" value="{{ selected_firm_id }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search route...">
+    <button class="btn btn-sgt-primary btn-sm">Filter</button>
+  </form>
+</div>
+
+<div class="sgt-card">
+  <div class="sgt-table-wrap">
+    <table class="sgt-table">
+      <thead>
+        <tr>
+          <th>Route / Location</th>
+          <th class="text-center">Trips</th>
+          <th class="text-center">Pending</th>
+          <th class="text-end">Total Freight</th>
+          <th class="text-end">Avg. Freight</th>
+          <th class="text-end">Balance Due</th>
+          <th>Last Trip</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in routes %}
+        <tr>
+          <td class="fw-bold"><i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ r.location }}</td>
+          <td class="text-center fw-semibold">{{ r.trips }}</td>
+          <td class="text-center"><span class="sgt-badge sgt-badge-pending">{{ r.pending_trips }}</span></td>
+          <td class="text-end fw-semibold">₹{{ r.total_freight|floatformat:2|intcomma }}</td>
+          <td class="text-end text-muted">₹{{ r.avg_freight|floatformat:2|intcomma }}</td>
+          <td class="text-end fw-bold {% if r.total_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+            ₹{{ r.total_balance|floatformat:2|intcomma }}
+          </td>
+          <td class="text-muted text-nowrap">{{ r.last_trip|date:"d M Y" }}</td>
+          <td class="text-end">
+            <a href="{% url 'entries_list' %}?location={{ r.location|urlencode }}{% if selected_firm_id %}&firm={{ selected_firm_id }}{% endif %}"
+               class="btn btn-sgt-soft btn-sm py-1 px-2">View Trips</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" class="text-center py-5 text-muted">No routes found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

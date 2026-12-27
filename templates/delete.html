@@ -1,0 +1,19 @@
+{% extends 'base1.html' %}
+{% block title %}Confirm Delete{% endblock %}
+{% block content %}
+<div class="sgt-card mx-auto mt-5" style="max-width:440px;">
+  <div class="sgt-card-body text-center p-4">
+    <div class="sgt-kpi-icon bg-soft-danger mx-auto mb-3"><i class="bi bi-trash3"></i></div>
+    <h5 class="fw-bold mb-2">Delete LR #{{ entry.lr_no }}?</h5>
+    <p class="text-muted small mb-4">
+      This will permanently remove <strong>{{ entry.vehicle_no|upper }}</strong> ({{ entry.location }}) and all payment history.
+    </p>
+    <form method="post" action="{% url 'delete_entry' %}" class="d-flex gap-2">
+      {% csrf_token %}
+      <input type="hidden" name="d_id" value="{{ entry.id }}">
+      <a href="{% url 'entries_list' %}?firm={{ firm_id }}" class="btn btn-sgt-soft flex-fill">Cancel</a>
+      <button type="submit" class="btn btn-danger flex-fill fw-semibold">Delete Entry</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
