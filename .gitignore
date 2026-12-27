@@ -19,6 +19,7 @@ __pycache__/
 *.sqlite3-journal
 .venv/
 venv/
+db.sqlite32
 
 # IDE / OS
 .idea/
